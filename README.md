@@ -48,9 +48,13 @@ node scripts/new-database-password.ts
 
 ## Put a new version online
 
-```powershell
-npx vercel deploy --prod
-```
+Push to the `main` branch on GitHub. Vercel builds it and updates the site by itself. If the build fails, the site stays
+on the version before it.
+
+Two things are not automatic:
+
+- Tests. Run `npm test` and `npm run typecheck` before you push.
+- Database changes. Run a new file from `supabase/migrations/` on Supabase before you push the code that needs it.
 
 ## Your data
 
