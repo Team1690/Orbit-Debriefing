@@ -142,12 +142,34 @@ test('export has a row for each goal and each live note, with resolves and witho
   }));
   assert.equal(exportTopic(1, model), `Goals:
 - Battery swap under 60s
-- No loose bolts ❌ Resolve: Check them before every match
+- No loose bolts ❌ - Check them before every match
 - Stay calm ❌
 
 Live notes:
-- N2 Second line – Resolve: Buy more
+- N2 Second line - Buy more
 - N1
 `);
   assert.equal(exportTopic(2, model), 'Goals:\nNone\n\nLive notes:\nNone\n');
+});
+
+test('an export with Hebrew runs right to left, and English in it keeps its order', () => {
+  const model = buildModel(input({
+    sessions: [d1],
+    goals: [{ ...goal, title: 'לסיים בזמן' }],
+    goalMarks: [{ goalId: 1, sessionId: 1, accomplished: false, resolve: 'להתחיל מוקדם' }],
+    notes: [note(1, 1, { title: 'הבורג השתחרר', resolve: 'לבדוק לפני משחק' }), note(2, 1, { title: '3 ball auto!', resolve: 'לכוון' })],
+  }));
+  const [rtl, ltr] = ['\u200F', '\u200E'];
+  assert.equal(
+    exportTopic(1, model),
+    [
+      `${rtl}${ltr}Goals:${ltr}`,
+      `- ${rtl}לסיים בזמן ❌ - להתחיל מוקדם`,
+      '',
+      `${rtl}${ltr}Live notes:${ltr}`,
+      `- ${rtl}הבורג השתחרר - לבדוק לפני משחק`,
+      `- ${rtl}${ltr}3 ball auto!${ltr} - לכוון`,
+      '',
+    ].join('\n'),
+  );
 });

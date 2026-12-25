@@ -18,20 +18,41 @@ export function formatDate(date: string): string {
 }
 
 const MISSED = '❌';
+const HEBREW = /[\u0590-\u05FF]/;
+/** Invisible marks. Plain text has no direction of its own, so these tell the app it is pasted into. */
+const RIGHT_TO_LEFT = '\u200F';
+const LEFT_TO_RIGHT = '\u200E';
 
-/** One row each, even when the text was written on several lines. */
-const row = (...parts: string[]) => `- ${parts.filter(Boolean).join(' ').replace(/\s*\n\s*/g, ' ')}`;
-const section = (heading: string, rows: string[]) => [`${heading}:`, ...(rows.length ? rows : ['None'])].join('\n');
+interface Row {
+  title: string;
+  missed?: boolean;
+  resolve: string;
+}
 
-/** A topic's goals and live notes as plain text, ready to paste into a message. */
+/**
+ * A topic's goals and live notes as plain text, ready to paste into a message:
+ * one row each, as "note - resolve". With any Hebrew in it, every line runs right to left.
+ */
 export function exportTopic(topicId: number, model: Model): string {
-  const goals = model.goalsOf(topicId).map((goal) => {
+  const goals = model.goalsOf(topicId).map((goal): Row => {
     const missed = model.missedMark(goal);
-    return missed ? row(goal.title, MISSED, missed.resolve && `Resolve: ${missed.resolve}`) : row(goal.title);
+    return { title: goal.title, missed: missed !== null, resolve: missed?.resolve ?? '' };
   });
-  const notes = model
+  const notes: Row[] = model
     .groupByCategory(topicId, model.notesOf(topicId).filter(model.isLive))
-    .flatMap((group) => group.notes)
-    .map((note) => row(note.title, note.resolve && `– Resolve: ${note.resolve}`));
+    .flatMap((group) => group.notes);
+
+  const hebrew = [...goals, ...notes].some((row) => HEBREW.test(row.title + row.resolve));
+  const start = hebrew ? RIGHT_TO_LEFT : '';
+  /** Stays on one line, even if it was written on several. English inside a Hebrew export keeps its own order. */
+  const piece = (text: string) => {
+    const line = text.replace(/\s*\n\s*/g, ' ');
+    return hebrew && !HEBREW.test(line) ? LEFT_TO_RIGHT + line + LEFT_TO_RIGHT : line;
+  };
+  // The mark comes after the dash, so apps that turn "- " into a list still do.
+  const print = ({ title, missed, resolve }: Row) =>
+    `- ${start}${piece(title)}${missed ? ` ${MISSED}` : ''}${resolve && ` - ${piece(resolve)}`}`;
+  const section = (heading: string, rows: Row[]) =>
+    [start + piece(`${heading}:`), ...(rows.length ? rows.map(print) : [start + piece('None')])].join('\n');
   return `${section('Goals', goals)}\n\n${section('Live notes', notes)}\n`;
 }
