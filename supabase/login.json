@@ -1,0 +1,6 @@
+{
+  "host": "aws-1-eu-central-1.pooler.supabase.com",
+  "port": 6543,
+  "user": "debrief_app.dhpvgqavdadktfzjnxwd",
+  "database": "postgres"
+}
